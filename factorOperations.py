@@ -102,7 +102,26 @@ def joinFactors(factors: List[Factor]):
 
 
     "*** YOUR CODE HERE ***"
-    raiseNotDefined()
+    # union of unconditioned vars across all input factors
+    unconditionedVars = set().union(*[f.unconditionedVariables() for f in factors])
+
+    # union of conditioned vars, then drop any that are unconditioned somewhere
+    conditionedVars = set().union(*[f.conditionedVariables() for f in factors]) - unconditionedVars
+
+    # all factors share the same domains dict
+    sharedDomains = next(iter(factors)).variableDomainsDict()
+
+    # make the output factor
+    joinedFactor = Factor(unconditionedVars, conditionedVars, sharedDomains)
+
+    # fill each row by multiplying matching rows from every input factor
+    for assignmentDict in joinedFactor.getAllPossibleAssignmentDicts():
+        product = 1.0
+        for f in factors:
+            product *= f.getProbability(assignmentDict)
+        joinedFactor.setProbability(assignmentDict, product)
+
+    return joinedFactor
     "*** END YOUR CODE HERE ***"
 
 ########### ########### ###########
@@ -153,7 +172,23 @@ def eliminateWithCallTracking(callTrackingList=None):
                     "unconditionedVariables: " + str(factor.unconditionedVariables()))
 
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # drop the eliminated var from unconditional and keep conditional set
+        newUncond = factor.unconditionedVariables() - {eliminationVariable}
+        condVars = factor.conditionedVariables()
+        domains = factor.variableDomainsDict()
+
+        # build output factor without the eliminated var
+        newFactor = Factor(newUncond, condVars, domains)
+
+        # sum over all values of the eliminated var for each row
+        for assignmentDict in newFactor.getAllPossibleAssignmentDicts():
+            total = 0.0
+            for value in domains[eliminationVariable]:
+                assignmentDict[eliminationVariable] = value
+                total += factor.getProbability(assignmentDict)
+            newFactor.setProbability(assignmentDict, total)
+
+        return newFactor
         "*** END YOUR CODE HERE ***"
 
     return eliminate
