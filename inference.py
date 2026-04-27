@@ -61,7 +61,32 @@ def constructBayesNet(gameState: hunters.GameState):
     variableDomainsDict = {}
 
     "*** YOUR CODE HERE ***"
-    raiseNotDefined()
+    # list every node in the net
+    variables = [PAC, GHOST0, GHOST1, OBS0, OBS1]
+
+    # pacman influences both obs (noisy distance reads depend on pacman pos)
+    # each ghost only influences its own obs
+    edges = [
+        (PAC, OBS0),
+        (PAC, OBS1),
+        (GHOST0, OBS0),
+        (GHOST1, OBS1),
+    ]
+
+    # every grid cell as an x, y tuple no walls
+    positionDomain = [(x, y) for x in range(X_RANGE) for y in range(Y_RANGE)]
+
+    # obs domain is non negative ints up to max manhattan dist plus noise
+    # positions are 0 indexed so max true manhattan is
+    observationDomain = list(range(X_RANGE + Y_RANGE + MAX_NOISE - 1))
+
+    # pacman and both ghosts share the same position domain
+    variableDomainsDict[PAC] = positionDomain
+    variableDomainsDict[GHOST0] = positionDomain
+    variableDomainsDict[GHOST1] = positionDomain
+    # each obs takes a noisy distance reading from the obs domain
+    variableDomainsDict[OBS0] = observationDomain
+    variableDomainsDict[OBS1] = observationDomain
     "*** END YOUR CODE HERE ***"
 
     net = bn.constructEmptyBayesNet(variables, edges, variableDomainsDict)
@@ -182,7 +207,22 @@ def inferenceByVariableEliminationWithCallTracking(callTrackingList=None):
             eliminationOrder = sorted(list(eliminationVariables))
 
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # start with all CPTs evidence already baked in
+        currentFactors = bayesNet.getAllCPTsWithEvidence(evidenceDict)
+
+        # walk through hidden vars in the given order and join then eliminate
+        for var in eliminationOrder:
+            # pull out factors mentioning var and combine them into one
+            currentFactors, joinedFactor = joinFactorsByVariable(currentFactors, var)
+            # skip elim if only one unconditioned var left (result would be degenerate)
+            if len(joinedFactor.unconditionedVariables()) > 1:
+                currentFactors.append(eliminate(joinedFactor, var))
+
+        # collapse any remaining pieces into one factor over query + evidence
+        finalFactor = joinFactors(currentFactors)
+
+        # scale so probabilitiess sum to 1
+        return normalize(finalFactor)
         "*** END YOUR CODE HERE ***"
 
 
@@ -323,7 +363,14 @@ class DiscreteDistribution(dict):
         {}
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # grab sum of all weights
+        total = self.total()
+        # exit on empty/0
+        if total == 0:
+            return
+        # scale each value in place so they sum to 1
+        for key in self:
+            self[key] /= total
         "*** END YOUR CODE HERE ***"
 
     def sample(self):
@@ -348,7 +395,16 @@ class DiscreteDistribution(dict):
         0.0
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # use total so unnormalized dists still work
+        total = self.total()
+        # pick a random target in [0, total)
+        target = random.random() * total
+        # walk keys accumulating weight, return first key that crosses target
+        cumulative = 0.0
+        for key, weight in self.items():
+            cumulative += weight
+            if cumulative >= target:
+                return key
         "*** END YOUR CODE HERE ***"
 
 
@@ -423,7 +479,15 @@ class InferenceModule:
         Return the probability P(noisyDistance | pacmanPosition, ghostPosition).
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # ghost in jail -> sensor returns None with prob 1, anything else prob 0
+        if ghostPosition == jailPosition:
+            return 1.0 if noisyDistance is None else 0.0
+        # ghost not in jail but reading is None -> impossible
+        if noisyDistance is None:
+            return 0.0
+        # normal case -> look up noise model given true manhattan distance
+        trueDistance = manhattanDistance(pacmanPosition, ghostPosition)
+        return busters.getObservationProbability(noisyDistance, trueDistance)
         "*** END YOUR CODE HERE ***"
 
     def setGhostPosition(self, gameState, ghostPosition, index):
