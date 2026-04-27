@@ -536,9 +536,19 @@ class ExactInference(InferenceModule):
         current position. However, this is not a problem, as Pacman's current
         position is known.
         """
-        "*** YOUR CODE HERE ***"
-        raiseNotDefined()
-        "*** END YOUR CODE HERE ***"
+        pacmanPosition = gameState.getPacmanPosition()
+        jailPosition = self.getJailPosition()
+
+        for pos in self.allPositions:
+            obsProb = self.getObservationProb(
+                observation,
+                pacmanPosition,
+                pos,
+                jailPosition
+            )
+            self.beliefs[pos] *= obsProb
+
+        self.beliefs.normalize()
         self.beliefs.normalize()
     
     ########### ########### ###########
@@ -554,9 +564,17 @@ class ExactInference(InferenceModule):
         Pacman's current position. However, this is not a problem, as Pacman's
         current position is known.
         """
-        "*** YOUR CODE HERE ***"
-        raiseNotDefined()
-        "*** END YOUR CODE HERE ***"
+        newBeliefs = DiscreteDistribution()
+
+        for oldPos in self.allPositions:
+            oldBelief = self.beliefs[oldPos]
+
+            newPosDist = self.getPositionDistribution(gameState, oldPos)
+
+            for newPos, prob in newPosDist.items():
+                newBeliefs[newPos] += oldBelief * prob
+
+        self.beliefs = newBeliefs
 
     def getBeliefDistribution(self):
         return self.beliefs
